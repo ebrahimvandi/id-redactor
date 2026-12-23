@@ -60,7 +60,7 @@ This program comes with ABSOLUTELY NO WARRANTY. See LICENSE.txt.
         for name, text in extra.items():
             z.writestr(f"ID Redactor/{name}", text.replace("\n", "\r\n").encode("utf-8"))
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    (ROOT / "dist" / "ID-Redactor-Windows.zip.sha256").write_text(f"{digest}  {target.name}\n")
+    (ROOT / "dist" / "ID-Redactor-Windows.zip.sha256").write_text(f"{digest}  {target.name}\n", newline="\n")
     print(target, f"{target.stat().st_size / 1e6:.0f} MB", digest)
 
 
