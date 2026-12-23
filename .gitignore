@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+tests/_work*/
+tests/_work_ocr_log.txt
+scratch/
+# never commit redaction outputs or vaults
+**/private/
+*.enc
+vault.json
+build/
+dist/

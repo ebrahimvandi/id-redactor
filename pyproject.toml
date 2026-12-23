@@ -1,0 +1,46 @@
+[project]
+name = "idredact"
+version = "0.1.0"
+description = "Local OCR-based redaction of personal identifiers in tax/financial documents, and re-filling of LLM-completed forms"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=51.0.1",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
+    "openpyxl>=3.1.5",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
+    "pymupdf>=2.3",
+    "python-docx>=1.2.0",
+    "pyyaml>=6.0.5",
+    "rapidfuzz>=4.0.1",
+    "rapidocr>=3.10.1",
+    "sv-ttk>=2.6.1",
+]
+
+[project.scripts]
+idredact = "idredact.cli:main"
+
+[project.optional-dependencies]
+ner = ["spacy>=3.7"]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+# everything build_standalone.bat puts into the version that needs no Python, plus the tool that packs it
+standalone = [
+    "pyinstaller>=6.16",
+    "spacy>=3.7",
+    "en-core-web-md",
+]
+
+[tool.uv.sources]
+en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl" }
