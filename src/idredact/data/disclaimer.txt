@@ -1,0 +1,19 @@
+ID REDACTOR - DISCLAIMER AND LIMITATION OF LIABILITY
+
+PLEASE READ THIS BEFORE YOU USE THE APP.
+
+1. IT CAN MISS THINGS. ID Redactor finds personal details automatically. There is no guarantee that it finds, hides or removes all of them, that it hides only personal details, or that the details it fills back in are correct or in the right place. "Done", "double-checked", "passed" and similar messages describe automatic checks. They are not a promise that a file is safe to share.
+
+2. YOU CHECK, YOU DECIDE. You are responsible for looking at every page before you share, file or rely on it, for keeping the "private" folder safe, for keeping your original documents, and for deciding whether a document may be shared and with whom. This includes following the laws, contracts and professional duties that apply to you. If you cannot check the result yourself, do not share it.
+
+3. NOT PROFESSIONAL ADVICE. Nothing in the app or its results is legal, tax, financial, privacy or security advice. The author does not claim that using the app meets the requirements of any law or standard, such as HIPAA, GDPR, GLBA or IRS rules.
+
+4. OTHER SERVICES. The author does not control, and is not responsible for, AI assistants or any other service you give documents to, or what they do with them.
+
+5. NO WARRANTY. TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, THE APP, ITS RESULTS AND ITS DOCUMENTATION ARE PROVIDED "AS IS" AND "AS AVAILABLE", WITH ALL FAULTS AND WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED OR STATUTORY, INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, ACCURACY AND COMPLETENESS. YOU USE THE APP AT YOUR OWN RISK.
+
+6. NO LIABILITY. TO THE FULLEST EXTENT PERMITTED BY APPLICABLE LAW, THE AUTHOR, CONTRIBUTORS AND COPYRIGHT HOLDERS ARE NOT LIABLE FOR ANY CLAIM, LOSS OR DAMAGE OF ANY KIND ARISING FROM THE APP, ITS RESULTS OR THE USE OF OR INABILITY TO USE THEM. THIS INCLUDES DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY AND PUNITIVE DAMAGES, DISCLOSURE OF PERSONAL OR CONFIDENTIAL INFORMATION, IDENTITY THEFT, FRAUD, FINANCIAL LOSS, TAX, PENALTIES AND INTEREST, FINES, AND LOSS OF OR ERRORS IN DATA. IT APPLIES TO EVERY LEGAL THEORY, INCLUDING CONTRACT, TORT, NEGLIGENCE AND STRICT LIABILITY, EVEN IF THE AUTHOR WAS TOLD THAT SUCH DAMAGE WAS POSSIBLE.
+
+7. LIMITS OF THIS TEXT. Some places do not allow some of these exclusions, so parts of this text may not apply to you. Nothing here excludes liability that cannot be excluded by law. If one part is not valid, the other parts still apply.
+
+8. LICENSE. ID Redactor is free software under the GNU Affero General Public License, version 3. Sections 1 to 7 above supplement sections 15 and 16 of that license for ID Redactor's own code, as its section 7(a) permits. They do not limit your rights to run, copy, change or share the program under that license.

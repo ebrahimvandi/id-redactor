@@ -20,7 +20,8 @@ Free. About 265 MB. For 64-bit Windows 10 or 11. **You do not need Python, VS Co
    is not signed with a paid certificate. Only do this for a copy you downloaded from this page.
 
 Keep the whole folder together: the app does not work without the `_internal` folder next to it.
-To remove the app, delete the folder. There is nothing to uninstall.
+To remove the app, delete the folder. There is nothing to uninstall. (One tiny file in `%LOCALAPPDATA%\ID Redactor` remembers
+that you confirmed the disclaimer.)
 
 ## Hide your details
 
@@ -57,7 +58,12 @@ Works with PDF, Word, Excel, text and image files.
   and phone photos on the first pass, before its double-check. Your documents may differ.
 * Handwriting is often missed.
 * Amounts, dates, state and job title stay visible on purpose, because the AI needs them.
-* This is not tax, legal or security advice, and it comes without any warranty.
+* This is not tax, legal or security advice.
+
+**Disclaimer:** ID Redactor is provided "as is", without warranty of any kind. You use it at your own risk and are
+responsible for checking every result. To the fullest extent permitted by law, the author is not liable for any loss or
+damage from using it, including missed personal details, identity theft, or tax and financial losses.
+**[Read the full disclaimer](src/idredact/data/disclaimer.txt).** The app also shows it the first time you start it.
 
 ## Questions
 
@@ -79,6 +85,6 @@ How detection works, all options, the command line, test results and building fr
 
 ## License
 
-[GNU AGPL v3](LICENSE). PDF handling by [PyMuPDF](https://pymupdf.io), text recognition by
+[GNU AGPL v3](LICENSE), with the [disclaimer](src/idredact/data/disclaimer.txt) as additional terms under section 7(a). PDF handling by [PyMuPDF](https://pymupdf.io), text recognition by
 [RapidOCR](https://github.com/RapidAI/RapidOCR), name recognition by [spaCy](https://spacy.io). The download includes the
 licenses of all parts in `THIRD_PARTY_LICENSES.txt`.

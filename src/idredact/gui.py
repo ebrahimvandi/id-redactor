@@ -1,6 +1,7 @@
 """Desktop window (Tkinter, ships with Python - nothing leaves this computer)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import queue
@@ -86,12 +87,30 @@ COLORS = {"dim": "#6b7280", "busy": "#2563eb", "part": "#7c8db5", "good": "#1580
 PAGE = "#eef1f6"            # behind the cards
 SIDE, SIDE_ON, SIDE_TEXT, SIDE_DIM = "#14213d", "#263a66", "#ffffff", "#aab6ce"
 ICON = Path(__file__).parent / "data" / "icon.png"
+TERMS = Path(__file__).parent / "data" / "disclaimer.txt"
 SAVE_MODES = [
     ("checked", "As soon as it is double-checked", "Copies appear in 'for_llm' one by one."),
     ("unchecked", "Right away, before the double-check",
      "All files are saved first, in 'not_double_checked'. Double-checking follows, and each file moves to 'for_llm' when it passes."),
     ("end", "Only at the end", "Nothing is saved until everything has been read."),
 ]
+
+
+def _terms_file() -> Path:
+    """Remembers that the disclaimer was confirmed."""
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config") / "ID Redactor" / "disclaimer_confirmed.txt"
+
+
+def _terms_id() -> str:
+    """Changes with the text, so that a new text is shown again."""
+    return hashlib.sha256(TERMS.read_text(encoding="utf-8").encode()).hexdigest()
+
+
+def _terms_confirmed() -> bool:
+    try:
+        return _terms_file().read_text(encoding="utf-8").strip() == _terms_id()
+    except (OSError, ValueError):
+        return False
 
 
 def _count(n: int, what: str) -> str:
@@ -111,7 +130,7 @@ def _windows_setup() -> None:
 
 
 class App(tk.Tk):
-    def __init__(self, ask: bool = False):
+    def __init__(self, ask: bool = False, terms: bool = False):
         _windows_setup()
         for last in (False, False, True):       # Windows now and then fails to open one of Tk's or the theme's files
             try:
@@ -153,8 +172,11 @@ class App(tk.Tk):
         self._refresh()
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.drain_id = self.after(100, self._drain)
-        if ask:
-            self.after(300, self._ask_source)
+        then = self._ask_source if ask else lambda: None
+        if terms and not _terms_confirmed():
+            self.after(300, lambda: self._show_terms(then))
+        else:
+            self.after(300, then)
 
     def _style(self):
         sv_ttk.set_theme("light", self)
@@ -218,6 +240,54 @@ class App(tk.Tk):
             side="bottom", fill="x", padx=self._pad(22)[0], pady=self._pad(8, 18))
         self.log_btn = button("Show activity log", self._toggle_log)
         self.log_btn.pack(side="bottom", fill="x", padx=self._pad(10)[0])
+
+        button("Disclaimer", self._show_terms).pack(side="bottom", fill="x", padx=self._pad(10)[0])
+
+    def _show_terms(self, then=None):
+        """The disclaimer. With 'then' (first start) it must be confirmed before going on; closing it closes the app."""
+        self.lift()
+        d = tk.Toplevel(self)
+        d.title("Disclaimer")
+        d.transient(self)
+        f = ttk.Frame(d, padding=self._pad(20)[0])
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="Please read this before you use ID Redactor" if then else "Disclaimer",
+                  font="SunValleyBodyLargeFont").pack(anchor="w")
+        ttk.Label(f, text="It can miss personal details. Look at every page yourself before you share it.",
+                  foreground=COLORS["bad"], font="SunValleyBodyStrongFont").pack(anchor="w", pady=self._pad(6, 10))
+
+        def confirm():
+            try:
+                _terms_file().parent.mkdir(parents=True, exist_ok=True)
+                _terms_file().write_text(_terms_id(), encoding="utf-8")
+            except OSError as e:        # then it is simply shown again next time
+                self._say(f"could not remember the confirmation: {e}")
+            d.destroy()
+            then()
+        b = ttk.Frame(f)                # bottom first, so that a small screen shrinks the text and not the buttons
+        b.pack(side="bottom", fill="x", pady=(self._pad(12)[0], 0))
+        if then:
+            ttk.Button(b, text="I have read this and understand", style="Accent.TButton", command=confirm).pack(side="right")
+            ttk.Button(b, text="Close the app", command=self.destroy).pack(side="right", padx=self._pad(8)[0])
+            d.protocol("WM_DELETE_WINDOW", self.destroy)
+        else:
+            ttk.Button(b, text="Close", command=d.destroy).pack(side="right")
+        t = ttk.Frame(f)
+        t.pack(fill="both", expand=True)
+        text = tk.Text(t, wrap="word", font="SunValleyBodyFont", relief="flat", background="#ffffff", foreground="#1c1c1c",
+                       padx=self._pad(12)[0], pady=self._pad(10)[0])
+        sb = ttk.Scrollbar(t, command=text.yview)
+        text.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.insert("1.0", TERMS.read_text(encoding="utf-8").strip())
+        text.configure(state="disabled")
+        w, h = min(int(760 * self.px), self.winfo_width()), min(int(620 * self.px), self.winfo_height())
+        d.geometry(f"{w}x{h}+{self.winfo_rootx() + (self.winfo_width() - w) // 2}+{self.winfo_rooty() + (self.winfo_height() - h) // 2}")
+        d.update_idletasks()
+        d.grab_set()
+        d.focus_force()
+        return d
 
     def _show_page(self, name: str):
         for n, page in self.pages.items():
@@ -803,7 +873,7 @@ class App(tk.Tk):
 
 
 def main(ask: bool = False):
-    App(ask=ask).mainloop()
+    App(ask=ask, terms=True).mainloop()
 
 
 if __name__ == "__main__":

@@ -157,3 +157,46 @@ def test_fill_page_lists_results(tmp_path, monkeypatch):
         assert "412-55-6789" in (tmp_path / "filled" / "good.txt").read_text(encoding="utf-8")
     finally:
         app.destroy()
+
+
+def test_disclaimer_is_confirmed_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert not gui._terms_confirmed()
+
+    def buttons(w):
+        for c in w.winfo_children():
+            if c.winfo_class() == "TButton":
+                yield c
+            yield from buttons(c)
+    try:
+        app = gui.App()
+    except tk.TclError as e:
+        pytest.skip(f"no display: {e}")
+    try:
+        went_on = []
+        d = app._show_terms(lambda: went_on.append(1))
+        assert not went_on
+        next(b for b in buttons(d) if "understand" in b["text"]).invoke()
+        assert went_on and gui._terms_confirmed()
+        d = app._show_terms()                           # from the side bar: only to read
+        assert [b["text"] for b in buttons(d)] == ["Close"]
+    finally:
+        app.destroy()
+    monkeypatch.setattr(gui, "TERMS", tmp_path / "new.txt")
+    (tmp_path / "new.txt").write_text("changed", encoding="utf-8")
+    assert not gui._terms_confirmed()                   # a changed text is shown again
+
+
+def test_first_start_asks_for_the_disclaimer_first(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    try:
+        app = gui.App(ask=True, terms=True)
+    except tk.TclError as e:
+        pytest.skip(f"no display: {e}")
+    try:
+        def titles():
+            return [w.title() for w in app.winfo_children() if isinstance(w, tk.Toplevel)]
+        _wait(app, titles, 10)
+        assert titles() == ["Disclaimer"]
+    finally:
+        app.destroy()

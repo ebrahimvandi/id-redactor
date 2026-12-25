@@ -36,6 +36,7 @@ def main():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     extra = {
         "LICENSE.txt": (ROOT / "LICENSE").read_text(encoding="utf-8"),
+        "DISCLAIMER.txt": (ROOT / "src" / "idredact" / "data" / "disclaimer.txt").read_text(encoding="utf-8"),
         "THIRD_PARTY_LICENSES.txt": third_party(),
         "READ ME FIRST.txt": f"""ID Redactor {version}
 
@@ -49,7 +50,8 @@ def main():
 Instructions with pictures, and the source code (GNU AGPL v3):
 {URL}
 
-This program comes with ABSOLUTELY NO WARRANTY. See LICENSE.txt.
+This program comes with ABSOLUTELY NO WARRANTY, and the author accepts no liability, to the extent the
+law permits. See DISCLAIMER.txt and LICENSE.txt.
 """,
     }
     target = ROOT / "dist" / "ID-Redactor-Windows.zip"
