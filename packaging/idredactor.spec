@@ -1,4 +1,6 @@
-# PyInstaller recipe for the version that needs no Python. Used by build_standalone.bat.
+# PyInstaller recipe for the version that needs no Python. Used by build_standalone.bat and build_standalone.sh.
+import sys
+import tomllib
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_data_files, copy_metadata
 
@@ -19,5 +21,15 @@ a = Analysis([str(root / "packaging" / "app.py")], pathex=[str(root / "src")], d
              hiddenimports=hidden, excludes=["torch", "tensorflow", "paddle", "openvino", "cupy", "IPython", "matplotlib",
                                              "pandas", "pytest"])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="ID Redactor", console=False, upx=False,
-          icon=str(root / "src" / "idredact" / "data" / "icon.ico"))
-COLLECT(exe, a.binaries, a.datas, name="ID Redactor", upx=False)
+          icon=str(root / "packaging" / "icon.icns" if sys.platform == "darwin" else root / "src" / "idredact" / "data" / "icon.ico"))
+files = COLLECT(exe, a.binaries, a.datas, name="ID Redactor", upx=False)
+if sys.platform == "darwin":
+    version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    why = "ID Redactor reads the documents you choose and saves the redacted copies. Nothing leaves this computer."
+    BUNDLE(files, name="ID Redactor.app", icon=str(root / "packaging" / "icon.icns"), version=version,
+           bundle_identifier="io.github.ebrahimvandi.id-redactor",
+           info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "15.0", "CFBundleVersion": version,
+                       "NSRequiresAquaSystemAppearance": True,      # the window is always light
+                       "LSApplicationCategoryType": "public.app-category.utilities",
+                       **{f"NS{place}UsageDescription": why for place in (
+                           "DocumentsFolder", "DesktopFolder", "DownloadsFolder", "RemovableVolumes", "NetworkVolumes")}})

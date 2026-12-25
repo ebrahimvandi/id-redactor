@@ -1,0 +1,79 @@
+name: Mac and Linux
+
+# Tests the code on a Mac and on Linux, builds the apps there (they cannot be built on Windows) and tries them out.
+# The finished downloads are listed under "Artifacts" on the page of each run.
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.9"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-22.04]
+        tests:
+          - test_gui.py test_units.py test_ocr.py
+          - test_control.py test_fast_check.py test_robust.py
+          - test_roundtrip.py test_safety.py
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install "uv==$UV_VERSION"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy xvfb
+      - run: uv sync --frozen
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} uv run --frozen pytest -q -rs --durations=5 ${{ matrix.tests }}
+        working-directory: tests
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, name: Mac, file: ID-Redactor-Mac.zip}
+          - {os: ubuntu-22.04, name: Linux, file: ID-Redactor-Linux.tar.gz}    # old on purpose: runs on newer ones too
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install "uv==$UV_VERSION"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy xvfb imagemagick
+      - run: sh build_standalone.sh
+      - run: build/venv/bin/python packaging/make_release.py
+      - name: Unpack the download as a user would, and try it
+        run: |
+          mkdir "$RUNNER_TEMP/user"
+          if [ "$RUNNER_OS" = macOS ]; then
+            ditto -x -k "dist/${{ matrix.file }}" "$RUNNER_TEMP/user"
+            codesign --verify --deep --strict "$RUNNER_TEMP/user/ID Redactor/ID Redactor.app"
+            build/venv/bin/python packaging/smoke_test.py "$RUNNER_TEMP/user/ID Redactor/ID Redactor.app/Contents/MacOS/ID Redactor" "$RUNNER_TEMP/smoke"
+          else
+            tar -xzf "dist/${{ matrix.file }}" -C "$RUNNER_TEMP/user"
+            xvfb-run -a -s "-screen 0 1400x1000x24" build/venv/bin/python packaging/smoke_test.py "$RUNNER_TEMP/user/ID Redactor/ID Redactor" "$RUNNER_TEMP/smoke"
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.name }}
+          path: ${{ runner.temp }}/smoke/*.png
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ID-Redactor-${{ matrix.name }}
+          path: |
+            dist/${{ matrix.file }}
+            dist/${{ matrix.file }}.sha256
+          compression-level: 0
