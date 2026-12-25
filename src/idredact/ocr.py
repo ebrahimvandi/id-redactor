@@ -42,6 +42,8 @@ def _engine():
     with _LOCK:
         if _ENGINE is None:
             logging.getLogger("RapidOCR").setLevel(logging.ERROR)
+            import onnxruntime
+            onnxruntime.disable_telemetry_events()      # no usage reports to Microsoft
             from rapidocr import RapidOCR
             _ENGINE = RapidOCR(params=dict(_PARAMS))
         return _ENGINE

@@ -24,7 +24,7 @@ import pymupdf
 from PIL import Image, ImageDraw
 from rapidfuzz import fuzz
 
-from . import boilerplate
+from . import boilerplate, safety
 from .config import Settings
 from .detect import PageDetector
 from .forms import NONE, ROWVAL, SINGLE
@@ -147,8 +147,10 @@ class Resolver:
             return self.token(f"{P}_FULL_ADDRESS")
         return self._p(P, fld)
 
-    def replace_text(self, text: str) -> tuple[str, int, list]:
+    def replace_text(self, text: str, markup: bool = False) -> tuple[str, int, list]:
+        """markup: the text is HTML or may contain it. Tokens in web addresses and tags are left alone (see safety)."""
         n, unresolved = 0, []
+        blocked = safety.blocked_spans(text, [m.span() for m in TOKEN_RX.finditer(text)], markup)
 
         def sub(m):
             nonlocal n
@@ -158,6 +160,9 @@ class Resolver:
             if val is None:
                 if not bare:
                     unresolved.append(name)
+                return m.group(0)
+            if m.start() in blocked:
+                unresolved.append(f"{name} (in a web link, left out for your safety)")
                 return m.group(0)
             n += 1
             return val
@@ -183,6 +188,7 @@ def _token_like_partial(v: str) -> bool:
 def fill_pdf(src: Path, dst: Path, R: Resolver, settings: Settings) -> FileReport:
     rep = FileReport(file=str(src), output=str(dst))
     doc = pymupdf.open(src)
+    safety.disarm_pdf(doc)
     # (1) understand the layout (labels, field labels) with the redactor's own detector
     parsed = load_document(src, src.parent, Settings(use_ner=False))
     bp = boilerplate.load()
@@ -398,7 +404,11 @@ def fill_image(src: Path, dst: Path, R: Resolver) -> FileReport:
 def fill_textfile(src: Path, dst: Path, R: Resolver) -> FileReport:
     rep = FileReport(file=str(src), output=str(dst))
     txt = src.read_text(encoding="utf-8", errors="replace")
-    new, n, unres = R.replace_text(txt)
+    ext = src.suffix.lower()
+    safety.check_text(txt, ext)
+    new, n, unres = R.replace_text(txt, markup=ext in (".html", ".htm", ".xml", ".md", ".markdown"))
+    if ext in (".html", ".htm"):
+        new = safety.lock_html(new)
     rep.tokens_replaced, rep.unresolved = n, unres
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(new, encoding="utf-8")
@@ -408,6 +418,7 @@ def fill_textfile(src: Path, dst: Path, R: Resolver) -> FileReport:
 def fill_docx(src: Path, dst: Path, R: Resolver) -> FileReport:
     import docx
     rep = FileReport(file=str(src), output=str(dst))
+    safety.check_docx(src)
     d = docx.Document(src)
 
     def paragraphs():
@@ -440,15 +451,21 @@ def fill_docx(src: Path, dst: Path, R: Resolver) -> FileReport:
 def fill_xlsx(src: Path, dst: Path, R: Resolver) -> FileReport:
     import openpyxl
     rep = FileReport(file=str(src), output=str(dst))
-    wb = openpyxl.load_workbook(src)
+    safety.check_xlsx(src)
+    wb = openpyxl.load_workbook(src, keep_links=False)
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
                 if isinstance(c.value, str):
+                    if c.data_type == "f":      # never into a formula
+                        rep.unresolved += [f"{m.group(0)} (in a formula, left out for your safety)" for m in TOKEN_RX.finditer(c.value)
+                                           if any(R.token(g) for g in m.groups() if g)]
+                        continue
                     new, n, unres = R.replace_text(c.value)
                     rep.unresolved += unres
                     if n:
                         c.value = new
+                        c.data_type = "s"       # also if the value begins with "="
                         rep.tokens_replaced += n
     dst.parent.mkdir(parents=True, exist_ok=True)
     wb.save(dst)
@@ -490,15 +507,18 @@ def fill_folder(input_dir: str | Path, vault_location: str | Path, out_dir: str 
             elif ext == ".docx":
                 rep = fill_docx(f, dst, R)
             elif ext in (".xlsx", ".xlsm"):
-                rep = fill_xlsx(f, dst, R)
+                rep = fill_xlsx(f, dst.with_suffix(".xlsx"), R)     # macros are not kept
             else:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(f, dst)
                 rep = FileReport(file=str(f), output=str(dst))
+        except safety.UnsafeFile as e:
+            rep = FileReport(file=str(f), error=str(e))
         except Exception as e:
             log.exception("fill failed")
             rep = FileReport(file=str(f), error=f"{type(e).__name__}: {e}")
         rep.unresolved = sorted(set(rep.unresolved))
         reports.append(rep)
+    out.mkdir(parents=True, exist_ok=True)      # nothing was filled: it does not exist yet
     (out / "fill_report.json").write_text(json.dumps([r.__dict__ for r in reports], indent=1), encoding="utf-8")
     return reports

@@ -48,6 +48,9 @@ The AI sees labels such as `[[TAXPAYER_NAME]]` instead of your name, and uses th
 
 Works with PDF, Word, Excel, text and image files.
 
+For your safety, the app does not put your details into web links or formulas, and it refuses files with parts that could
+send them to someone when you open the file. It also switches off scripts in PDFs and web pages. Only fill in files that you asked for yourself.
+
 ## Please read: what it cannot promise
 
 **No tool finds everything. Always look at the pages before you share them.**
@@ -67,7 +70,8 @@ damage from using it, including missed personal details, identity theft, or tax 
 
 ## Questions
 
-**Is it really private?** The app works without internet. You can switch off Wi-Fi and try it. The source code is here for
+**Is it really private?** The app works without internet. You can switch off Wi-Fi and try it. The usage reporting that is
+built into its text recognition engine (Microsoft ONNX Runtime) is switched off. The source code is here for
 anyone to check.
 
 **Is it slow?** Digital PDFs take a few seconds per page. Scans and photos take longer, because each page is read twice.

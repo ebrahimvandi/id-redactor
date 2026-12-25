@@ -4,6 +4,8 @@ import os
 import sys
 import traceback
 
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"    # before anything loads the OCR engine: it reports usage to Microsoft otherwise
+
 
 def main() -> int:
     multiprocessing.freeze_support()

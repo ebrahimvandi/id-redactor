@@ -1,6 +1,6 @@
 [project]
 name = "idredact"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local OCR-based redaction of personal identifiers in tax/financial documents, and re-filling of LLM-completed forms"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
