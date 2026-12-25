@@ -46,6 +46,17 @@ def test_default_output(tmp_path, monkeypatch):
     assert gui.default_output(tmp_path / "2026") == Path.home() / "ID Redactor" / "2026_redacted"
 
 
+def test_icloud_and_other_synced_folders_on_a_mac(tmp_path, monkeypatch):
+    monkeypatch.setattr(gui, "MAC", True)
+    monkeypatch.setattr(gui.Path, "home", lambda: tmp_path)
+    assert not gui._in_cloud(tmp_path / "Documents" / "2026")
+    assert gui._in_cloud(tmp_path / "Library" / "CloudStorage" / "OneDrive-Personal" / "2026")
+    (tmp_path / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Documents").mkdir(parents=True)
+    assert gui._in_cloud(tmp_path / "Documents" / "2026")           # iCloud syncs it
+    assert not gui._in_cloud(tmp_path / "Desktop" / "2026")
+    assert gui.default_output(tmp_path / "Documents" / "2026") == tmp_path / "ID Redactor" / "2026_redacted"
+
+
 def test_source_choice(tmp_path, monkeypatch):
     try:
         app = gui.App()

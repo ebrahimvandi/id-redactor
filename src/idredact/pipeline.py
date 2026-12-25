@@ -246,6 +246,12 @@ def redact_folder(input_dir: str | Path | list[Path], out_dir: str | Path, setti
         control = RunControl(skip=saved.info.get("skip", ()), skip_check=saved.info.get("skip_check", ()))
     run = _Run(out_dir, settings, progress, control)
     run.llm.mkdir(parents=True, exist_ok=True)
+    run.priv.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":      # on Mac and Linux other users of the computer can often read new folders
+        try:
+            run.priv.chmod(0o700)
+        except OSError:         # a USB stick, for example, has no such permissions
+            pass
     summary = Summary(out_dir=str(out_dir))
     try:
         with ocr.saved_pages(saved):

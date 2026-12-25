@@ -8,6 +8,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 import traceback
@@ -22,6 +23,7 @@ from .control import RunControl
 from .resume import read_info
 
 warnings.filterwarnings("ignore", category=FutureWarning)
+WINDOWS, MAC = sys.platform.startswith("win"), sys.platform == "darwin"
 
 
 def _open(path: str) -> None:
@@ -30,16 +32,24 @@ def _open(path: str) -> None:
     if not Path(path).exists():
         messagebox.showinfo("Not there yet", f"This does not exist:\n{path}\n\nIt is created when a redaction run finishes.")
         return
-    if sys.platform.startswith("win"):
+    if WINDOWS:
         os.startfile(path)  # noqa: S606
-    elif sys.platform == "darwin":
+    elif MAC:
         subprocess.run(["open", path], check=False)
     else:
-        subprocess.run(["xdg-open", path], check=False)
+        env = dict(os.environ)
+        if getattr(sys, "frozen", False):       # other programs need the system's libraries, not the ones packed with us
+            env.pop("LD_LIBRARY_PATH", None)
+            if "LD_LIBRARY_PATH_ORIG" in env:
+                env["LD_LIBRARY_PATH"] = env.pop("LD_LIBRARY_PATH_ORIG")
+        try:
+            subprocess.Popen(["xdg-open", path], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            messagebox.showinfo("Open it yourself", f"No program was found to open this:\n{path}")
 
 
 def _cloud_roots() -> list[Path]:
-    """Folders on this computer that OneDrive, Dropbox or iCloud upload."""
+    """Folders on this computer that OneDrive, Dropbox, iCloud or a similar service uploads."""
     roots = [os.environ.get(k) for k in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")]
     roots += [Path.home() / "Dropbox", Path.home() / "iCloudDrive"]
     for base in (os.environ.get("LOCALAPPDATA"), os.environ.get("APPDATA"), Path.home() / ".dropbox"):
@@ -49,6 +59,18 @@ def _cloud_roots() -> list[Path]:
             roots += [acc.get("path") for acc in info.values()]
         except (OSError, ValueError, TypeError, AttributeError):
             continue
+    if MAC:
+        library = Path.home() / "Library"
+        icloud = library / "Mobile Documents"
+        roots += [icloud, library / "CloudStorage"]         # iCloud Drive; OneDrive, Dropbox, Google Drive...
+        for name in ("Desktop", "Documents"):               # iCloud can sync these two, they then also appear in iCloud Drive
+            try:
+                (icloud / "com~apple~CloudDocs" / name).stat()
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except OSError:                                 # not allowed to look: assume that it is synced
+                pass
+            roots.append(Path.home() / name)
     return [Path(r).resolve() for r in roots if r]
 
 
@@ -117,10 +139,23 @@ def _count(n: int, what: str) -> str:
     return f"{n} {what}" + ("" if n == 1 else "s")
 
 
+def _grab(d: tk.Toplevel) -> None:
+    """Keep the user in this dialog. Linux refuses that until the dialog is really on the screen."""
+    end = time.monotonic() + 2
+    try:
+        while not WINDOWS and not d.winfo_viewable() and time.monotonic() < end:
+            d.update()
+            time.sleep(0.01)
+        d.grab_set()
+        d.focus_force()
+    except tk.TclError:         # closed meanwhile, or another program holds the mouse: the dialog works without
+        pass
+
+
 def _windows_setup() -> None:
     """Sharp text (Windows otherwise enlarges the window as a blurry picture on high-resolution
     screens) and our own icon in the taskbar instead of Python's."""
-    if sys.platform.startswith("win"):
+    if WINDOWS:
         import ctypes
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -139,7 +174,8 @@ class App(tk.Tk):
                 if last:
                     raise
                 continue
-            self.px = self.winfo_fpixels("1i") / 96
+            # a Mac scales the window itself, and always says 72
+            self.px = 1.0 if MAC else self.winfo_fpixels("1i") / 96 if WINDOWS else max(1.0, self.winfo_fpixels("1i") / 96)
             try:
                 self._style()
                 break
@@ -162,7 +198,7 @@ class App(tk.Tk):
         self._sidebar()
         self.main = ttk.Frame(self, style="Page.TFrame", padding=self._pad(22, 14, 22, 16))
         self.main.pack(side="left", fill="both", expand=True)
-        self.log = tk.Text(self.main, height=9, wrap="word", state="disabled", font=("Consolas", 9), relief="flat",
+        self.log = tk.Text(self.main, height=9, wrap="word", state="disabled", font=("Consolas", 9) if WINDOWS else "TkFixedFont", relief="flat",
                            background="#ffffff", foreground="#1c1c1c", padx=12, pady=10,
                            highlightthickness=1, highlightbackground="#d5dbe6", highlightcolor="#d5dbe6")
         self.body = ttk.Frame(self.main, style="Page.TFrame")
@@ -171,6 +207,8 @@ class App(tk.Tk):
         self._show_page("redact")
         self._refresh()
         self.protocol("WM_DELETE_WINDOW", self._close)
+        if MAC:                                  # Cmd+Q: ask first if a run is going, like the close button
+            self.createcommand("::tk::mac::Quit", self._close)
         self.drain_id = self.after(100, self._drain)
         then = self._ask_source if ask else lambda: None
         if terms and not _terms_confirmed():
@@ -180,12 +218,16 @@ class App(tk.Tk):
 
     def _style(self):
         sv_ttk.set_theme("light", self)
+        system = tkfont.nametofont("TkDefaultFont", self).actual("family")
         for name in tkfont.names(self):          # the theme's sizes are pixels: scale them with the screen
             if name.startswith("SunValley"):
                 f = tkfont.nametofont(name, self)
                 size = int(f.cget("size"))
                 if size < 0:
                     f.configure(size=round(size * self.px))
+                if not WINDOWS:         # the theme names fonts of Windows: use the system's own
+                    bold = "Semibold" in str(f.cget("family"))
+                    f.configure(family=system, weight="bold" if bold else "normal")
         ttk.Style(self).configure("Treeview", rowheight=int(28 * self.px))
 
     def _pad(self, *sizes: int) -> tuple[int, ...]:
@@ -227,10 +269,16 @@ class App(tk.Tk):
                  foreground=SIDE_TEXT).pack(side="left", padx=self._pad(10)[0])
 
         def button(text, command):
-            return tk.Button(side, text=text, command=command, anchor="w", relief="flat", borderwidth=0, cursor="hand2",
-                             font="SunValleyBodyFont", background=SIDE, foreground=SIDE_TEXT, activebackground=SIDE_ON,
-                             activeforeground=SIDE_TEXT, padx=self._pad(14)[0], pady=self._pad(6)[0],
-                             highlightthickness=1, highlightbackground=SIDE, highlightcolor=SIDE_DIM)
+            look = dict(text=text, anchor="w", relief="flat", borderwidth=0, cursor="hand2",
+                        font="SunValleyBodyFont", background=SIDE, foreground=SIDE_TEXT, activebackground=SIDE_ON,
+                        activeforeground=SIDE_TEXT, padx=self._pad(14)[0], pady=self._pad(6)[0],
+                        highlightthickness=1, highlightbackground=SIDE, highlightcolor=SIDE_DIM)
+            if not MAC:
+                return tk.Button(side, command=command, **look)
+            b = tk.Label(side, takefocus=True, **look)      # buttons on a Mac ignore colours: white text on white
+            for event in ("<ButtonRelease-1>", "<space>", "<Return>"):
+                b.bind(event, lambda _: command())
+            return b
         self.nav = {}
         for name, text in (("redact", "Redact documents"), ("fill", "Fill details back in")):
             self.nav[name] = button(text, lambda n=name: self._show_page(n))
@@ -285,8 +333,7 @@ class App(tk.Tk):
         w, h = min(int(760 * self.px), self.winfo_width()), min(int(620 * self.px), self.winfo_height())
         d.geometry(f"{w}x{h}+{self.winfo_rootx() + (self.winfo_width() - w) // 2}+{self.winfo_rooty() + (self.winfo_height() - h) // 2}")
         d.update_idletasks()
-        d.grab_set()
-        d.focus_force()
+        _grab(d)
         return d
 
     def _show_page(self, name: str):
@@ -349,8 +396,7 @@ class App(tk.Tk):
         ttk.Button(b, text="Later", command=d.destroy).pack(side="left", padx=4)
         d.update_idletasks()
         d.geometry(f"+{self.winfo_rootx() + (self.winfo_width() - d.winfo_width()) // 2}+{self.winfo_rooty() + int(160 * self.px)}")
-        d.grab_set()
-        d.focus_force()
+        _grab(d)
 
     def _choose_folder(self):
         p = filedialog.askdirectory(parent=self, title="Folder with your documents")
@@ -360,7 +406,8 @@ class App(tk.Tk):
     def _choose_files(self):
         from .ingest import SUPPORTED
         ps = filedialog.askopenfilenames(parent=self, title="Documents to redact", filetypes=[
-            ("PDFs and images", " ".join("*" + e for e in sorted(SUPPORTED))), ("All", "*.*")])
+            ("PDFs and images", " ".join("*" + e for e in sorted(SUPPORTED) + ([] if WINDOWS else sorted(
+                e.upper() for e in SUPPORTED)))), ("All", "*.*" if WINDOWS else "*")])
         if ps:
             self._set_source(str(Path(ps[0]).parent), [Path(p) for p in ps])
 
@@ -404,7 +451,7 @@ class App(tk.Tk):
 
         def browse():
             p = filedialog.askdirectory() if kind == "dir" else filedialog.askopenfilename(
-                filetypes=[("YAML", "*.yaml *.yml"), ("All", "*.*")])
+                filetypes=[("YAML", "*.yaml *.yml"), ("All", "*.*" if WINDOWS else "*")])
             if p:
                 var.set(p)
         ttk.Button(parent, text="Browse...", command=browse).grid(row=r, column=2, padx=(8, 0), sticky="we")
@@ -497,7 +544,7 @@ class App(tk.Tk):
         ttk.Label(self.empty, text="PDFs, scans and photos, sub-folders included", foreground=COLORS["dim"]).pack()
         self.empty.place(relx=0.5, rely=0.55, anchor="center")
         self.table.bind("<<TreeviewSelect>>", lambda _: self._refresh())
-        self.table.bind("<Control-a>", lambda _: self.table.selection_set(self.table.get_children()))
+        self.table.bind("<Command-a>" if MAC else "<Control-a>", lambda _: self.table.selection_set(self.table.get_children()))
         self.table.bind("<Double-1>", lambda _: self._open_copy())
         self.r_out.trace_add("write", lambda *_: self._refresh())
         return page
@@ -774,7 +821,7 @@ class App(tk.Tk):
                 "Start over?", "Forget what the stopped run has read, and read every page again?", default="cancel"):
             return
         if _in_cloud(Path(self.r_out.get())) and not messagebox.askokcancel(
-                "Synced folder", "The output folder is inside OneDrive, Dropbox or iCloud. The 'private' folder with "
+                "Synced folder", "The output folder is inside OneDrive, Dropbox, iCloud or a similar service. The 'private' folder with "
                 "your real identifiers would be uploaded there.\n\nContinue anyway?", default="cancel", icon="warning"):
             return
         from .config import Settings

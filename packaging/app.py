@@ -12,6 +12,7 @@ def main() -> int:
     for name in ("stdout", "stderr"):       # a window has no console: libraries that print would fail
         if getattr(sys, name) is None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    sys.argv = [a for a in sys.argv if not a.startswith("-psn_")]      # a Mac may add this when the app is double-clicked
     if len(sys.argv) > 1:
         from idredact.cli import main as cli
         return cli()
@@ -19,8 +20,16 @@ def main() -> int:
         from idredact.gui import main as gui
         gui(ask=True)
     except Exception:
-        import ctypes
-        ctypes.windll.user32.MessageBoxW(None, traceback.format_exc()[-1500:], "ID Redactor could not start", 0x10)
+        text, title = traceback.format_exc()[-1500:], "ID Redactor could not start"
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)
+        elif sys.platform == "darwin":
+            import subprocess
+            subprocess.run(["osascript", "-e", "on run a", "-e", "display alert (item 1 of a) message (item 2 of a) as critical",
+                            "-e", "end run", title, text], check=False)
+        else:
+            print(f"{title}\n{text}", file=sys.stderr)
         return 1
     return 0
 

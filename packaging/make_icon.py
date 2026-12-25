@@ -14,4 +14,7 @@ for y, x1, color in ((300, 560, "#b8c4d6"), (420, 680, "#14213d"), (560, 680, "#
     d.rounded_rectangle((344, y, x1, y + h), 16, fill=color)
 data = Path(__file__).parent.parent / "src" / "idredact" / "data"
 im.resize((256, 256), Image.LANCZOS).save(data / "icon.png")
+mac = Image.new("RGBA", (S, S))                      # icons on a Mac have a margin
+mac.paste(im.resize((840, 840), Image.LANCZOS), (92, 92))
+mac.save(Path(__file__).parent / "icon.icns")
 im.save(data / "icon.ico", sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
